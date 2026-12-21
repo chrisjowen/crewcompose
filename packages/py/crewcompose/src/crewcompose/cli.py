@@ -1,4 +1,4 @@
-"""crewcompose - validate agent/v1, crew/v1 and evals/v1 files, resolve their references and run their evals (`python -m crewcompose`)."""
+"""crewcompose - validate agent/v1, crew/v1, evals/v1 and compose/v1 files, resolve their references and run their evals (`python -m crewcompose`)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import TextIO
 
+from .compose import compose_service_files
 from .diagnostics import Diagnostic
 from .handlers import HandlerCatalog, parse_handler_catalog
 from .lock import Lock, create_lock, parse_lock, serialize_lock
@@ -21,13 +22,16 @@ from .secret_set import EffectiveEntry, effective_set
 from .validate import ValidationResult, read_text, validate_document, validate_file
 from .yaml_load import parse_yaml
 
-USAGE = """crewcompose - validate agent/v1, crew/v1 and evals/v1 files, resolve their references and run their evals
+USAGE = """crewcompose - validate agent/v1, crew/v1, evals/v1 and compose/v1 files, resolve their references and run their evals
 
 Usage:
-  crewcompose validate <config.yaml | crew.yaml | evals.yaml>... [options]
-  crewcompose lock <config.yaml | crew.yaml> [options] [--check | --update] [--evals]
+  crewcompose validate <config.yaml | crew.yaml | evals.yaml | crew-compose.yaml>... [options]
+  crewcompose lock <config.yaml | crew.yaml | crew-compose.yaml> [options] [--check | --update] [--evals]
   crewcompose eval <config.yaml | crew.yaml> [eval options]   (needs crewcompose-adapter; see crewcompose eval --help)
   crewcompose secrets <config.yaml | crew.yaml> [options]   the secrets and environment to provision
+
+up, down, ps, logs and run start agents from crew-compose.yaml: they are in the TypeScript CLI
+(npx crew-compose up); this port validates compose files and locks their services' files.
 
 Options:
   --registry <dir>          stub registry directory (<kind>/<registry>/<name>/<version>/)
@@ -43,6 +47,10 @@ Options:
 
 Exit status: 0 valid, 1 invalid, 2 usage or input error.
 """
+
+
+#: The commands that run crew-compose.yaml's services: TypeScript only.
+_COMPOSE_COMMANDS = frozenset({"up", "down", "ps", "logs", "run"})
 
 
 class UsageError(Exception):
@@ -229,6 +237,15 @@ def _run_lock(files: list[str], options: Options, out: TextIO, err: TextIO) -> i
     if options.check and options.update:
         raise UsageError("--check and --update cannot be combined")
     file = files[0]
+    parsed = parse_yaml(_read_text(file))
+    if isinstance(parsed.value, dict) and parsed.value.get("spec") == "compose/v1":
+        # A compose file locks every agent and crew file its services run.
+        targets = compose_service_files(parsed.value, os.path.dirname(os.path.abspath(file)))
+        return max((_lock_one(target, options, out, err) for target in targets), default=0)
+    return _lock_one(file, options, out, err)
+
+
+def _lock_one(file: str, options: Options, out: TextIO, err: TextIO) -> int:
     registry = _registry_from(options)
     previous = _read_lock(file, options.evals)
 
@@ -336,6 +353,9 @@ def run(argv: Sequence[str], out: TextIO | None = None, err: TextIO | None = Non
     err = err or sys.stderr
     if argv and argv[0] == "eval":
         return _run_eval(list(argv[1:]), out, err)
+    if argv and argv[0] in _COMPOSE_COMMANDS:
+        err.write(f"crewcompose: {argv[0]} runs in the TypeScript CLI (npx crew-compose {argv[0]}); this port validates and locks compose files\n")
+        return 2
     try:
         options, positionals = _parse_args(argv)
     except _ArgumentError as error:

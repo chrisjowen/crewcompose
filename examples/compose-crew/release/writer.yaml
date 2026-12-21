@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../../../schema/agent.schema.json
+spec: agent/v1
+name: writer
+prompt: You write short, plain release notes.

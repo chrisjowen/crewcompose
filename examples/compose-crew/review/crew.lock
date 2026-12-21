@@ -1,0 +1,27 @@
+{
+  "lockVersion": 1,
+  "references": {
+    "file:./clarity.yaml": {
+      "integrity": "sha256-79caebe1a1e58a07059095e8344c56d9c7d341b7b6b4be221cc2b44f0fb08a17",
+      "kind": "file",
+      "url": "file:clarity.yaml"
+    },
+    "file:./correctness.yaml": {
+      "integrity": "sha256-7fa1a4c18dd567d89b82146278bf4db228f2359820404557b620feb5f89609ef",
+      "kind": "file",
+      "url": "file:correctness.yaml"
+    },
+    "file:./lead.yaml": {
+      "integrity": "sha256-46c23ee0244d1c427f48a73ecc508b6a346062631c311999eb1596601d8c339d",
+      "kind": "file",
+      "url": "file:lead.yaml"
+    },
+    "parallel@1": {
+      "integrity": "sha256-9feb83421b37e54bd8b46abc7a86dbbe0d0a6e69de067242eeaabd97fdb3184f",
+      "kind": "pattern",
+      "url": "pattern://crewcompose/parallel@1.0.0",
+      "version": "1.0.0"
+    }
+  },
+  "spec": "crew/v1"
+}

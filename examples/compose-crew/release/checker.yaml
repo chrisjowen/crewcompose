@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../../../schema/agent.schema.json
+spec: agent/v1
+name: checker
+prompt: You check release notes are accurate and complete, and say what to fix.

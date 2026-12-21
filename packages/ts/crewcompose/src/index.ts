@@ -1,4 +1,16 @@
 export { validateAgent, validateDocument, validateFile, type ExtensionInfo, type ValidateOptions, type ValidationResult } from './validate.ts';
+export {
+  BUILTIN_HARNESSES,
+  composeProject,
+  composeServiceFiles,
+  DEFAULT_COMPOSE_PORT,
+  validateCompose,
+  type ComposeProject,
+  type ComposeService,
+  type EnvSource,
+  type RestartPolicy,
+} from './compose.ts';
+export { lockFile, lockPathFor, readLockFile, type LockFileOptions, type LockFileResult } from './lock-file.ts';
 export { CREW_CAPABILITIES, loadPattern, validateCrew, type CrewCapability, type OutcomeKind, type PatternInfo } from './crew.ts';
 export { isNestedSpec, nestedSpecs, pointerValues, type NestedPattern } from './nested.ts';
 export { SHELLS, TEMPLATE_ROOTS, validateCrewV2 } from './crew-v2.ts';
@@ -81,6 +93,7 @@ export { iconProblem, isSpdxExpression, MAX_ICON_BYTES, metadataDiagnostics, uns
 export {
   agentSchema,
   compileForeignSchema,
+  composeSchema,
   crewSchema,
   crewV2Schema,
   evalReportSchema,
@@ -91,6 +104,7 @@ export {
   patternSchema,
   schemaIssues,
   uiLibrarySchema,
+  validateComposeSchema,
   validateEvalReportSchema,
   validateKnowledgeSchema,
   type SchemaIssue,

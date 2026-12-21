@@ -1,7 +1,7 @@
 [project]
 name = "crewcompose"
 version = "0.1.0"
-description = "agent/v1: a generic, extensible config.yaml spec for defining agents, with a reference validator and lock-file resolver"
+description = "agent/v1 (and compose/v1 for crew-compose): a generic, extensible config.yaml spec for defining agents, with a reference validator and lock-file resolver"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "UNLICENSED" }
@@ -12,6 +12,7 @@ dependencies = [
 
 [project.scripts]
 crewcompose-py = "crewcompose.cli:main"
+crew-compose-py = "crewcompose.cli:main"
 # The pre-rename name, kept for one release.
 agentspec-py = "crewcompose.cli:main"
 

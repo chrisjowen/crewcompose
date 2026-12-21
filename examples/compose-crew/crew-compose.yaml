@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../../schema/compose.schema.json
+#
+# An agent and two crews behind one crew-compose: run, from this directory,
+#
+#   crew-compose up --registry ../../registry --default-registry crewcompose
+#
+# and talk to any of them on http://127.0.0.1:7401/, or with
+# `crew-compose run review "Rename the config loader"`. The release crew (crew/v2) also runs on
+# its own: it picks up release.json's releases when it starts and every minute after, and a
+# message to it (from the chat page, `run` or POST /api/services/release/webhook) starts one.
+spec: compose/v1
+name: shipyard
+port: 7401
+# Every service runs on the offline echo harness unless it names another.
+harness: echo
+
+services:
+  triage:
+    agent: file:./agents/triage.yaml
+    # The triage agent sees GITHUB_TOKEN, read from the vault's RELEASE_BOT_TOKEN; it is masked in the logs.
+    env:
+      GITHUB_TOKEN: ${secret:RELEASE_BOT_TOKEN}
+    restart: always
+
+  review:
+    crew: file:./review/crew.yaml
+
+  release:
+    crew: file:./release/crew.yaml
+    params: { channel: stable }
+    restart: on-failure

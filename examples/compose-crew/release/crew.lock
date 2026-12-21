@@ -1,0 +1,22 @@
+{
+  "lockVersion": 1,
+  "references": {
+    "file:./checker.yaml": {
+      "integrity": "sha256-4325b616d47752defbee5ca3b15d18259769a9dada9d97454a3a0da323c28e32",
+      "kind": "file",
+      "url": "file:checker.yaml"
+    },
+    "file:./writer.yaml": {
+      "integrity": "sha256-11bcc31a7040f6a22433099a98eec2ce63bd2fea0c0ba0772718cae06ec288d2",
+      "kind": "file",
+      "url": "file:writer.yaml"
+    },
+    "supervisor@1": {
+      "integrity": "sha256-b4bd55bf3b8cf1ddabfb077b3ca72f8ecd645ef8ad3346b0122686522820808b",
+      "kind": "pattern",
+      "url": "pattern://crewcompose/supervisor@1.0.0",
+      "version": "1.0.0"
+    }
+  },
+  "spec": "crew/v2"
+}

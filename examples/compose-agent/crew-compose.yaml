@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../schema/compose.schema.json
+#
+# One agent behind crew-compose: `crew-compose up` in this directory validates and locks
+# agents/helper.yaml, starts it, and serves a chat page on http://127.0.0.1:7400/.
+# The echo harness answers offline; switch to claude-agent-sdk, pi or deepagents for a real
+# model, with its key in the environment (for example under `wh-vault run --only ANTHROPIC_API_KEY --`).
+spec: compose/v1
+name: helpdesk
+port: 7400
+
+services:
+  helper:
+    agent: file:./agents/helper.yaml
+    harness: echo
+    params: { tone: friendly }
+    # The only variables the helper's process may read, besides PATH, HOME and the like.
+    env: [ANTHROPIC_API_KEY]
+    restart: on-failure

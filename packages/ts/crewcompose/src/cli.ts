@@ -1,23 +1,35 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, extname, join, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Diagnostic } from './diagnostics.ts';
 import { parseHandlerCatalog, type HandlerCatalog } from './handlers.ts';
-import { createLock, parseLock, serializeLock, type Lock } from './lock.ts';
+import { composeServiceFiles } from './compose.ts';
+import { isObject } from './locations.ts';
+import { lockFile, readLockFile } from './lock-file.ts';
+import type { Lock } from './lock.ts';
 import { registryChainFrom } from './registry-chain.ts';
 import { DirectoryRegistry, type RegistryResolver } from './resolver.ts';
 import { effectiveSet, type EffectiveEntry } from './secret-set.ts';
-import { validateDocument, validateFile, type ValidationResult } from './validate.ts';
+import { validateFile, type ValidationResult } from './validate.ts';
 import { parseYaml } from './yaml.ts';
 
-const USAGE = `crewcompose - validate agent/v1, crew/v1, crew/v2 and evals/v1 files, resolve their references and run their evals
+const USAGE = `crew-compose - run agents and crews together from crew-compose.yaml, and validate, lock and evaluate
+agent/v1, crew/v1, crew/v2, evals/v1 and compose/v1 files
 
 Usage:
-  crewcompose validate <config.yaml | crew.yaml | evals.yaml>... [options]
-  crewcompose lock <config.yaml | crew.yaml> [options] [--check | --update] [--evals]
-  crewcompose eval <config.yaml | crew.yaml> [eval options]   (needs @crewcompose/adapter; see crewcompose eval --help)
-  crewcompose secrets <config.yaml | crew.yaml> [options]   the secrets and environment to provision
+  crew-compose up [-d] [service...]           validate, lock and start crew-compose.yaml's services
+  crew-compose down                           stop everything up started
+  crew-compose ps                             what is running, and its spend
+  crew-compose logs [service] [--no-follow]   follow the combined logs, or one service's
+  crew-compose run <service> "message"        send one message and print the answer
+  crew-compose validate <config.yaml | crew.yaml | evals.yaml | crew-compose.yaml>... [options]
+  crew-compose lock <config.yaml | crew.yaml | crew-compose.yaml> [options] [--check | --update] [--evals]
+  crew-compose eval <config.yaml | crew.yaml> [eval options]   (needs @crewcompose/adapter; see crew-compose eval --help)
+  crew-compose secrets <config.yaml | crew.yaml> [options]   the secrets and environment to provision
+
+up, down, ps, logs and run need @crewcompose/adapter; see crew-compose up --help.
+The CLI also answers to crewcompose and, for one release, agentspec.
 
 Options:
   --registry <dir>          stub registry directory (<kind>/<registry>/<name>/<version>/)
@@ -35,6 +47,8 @@ Exit status: 0 valid, 1 invalid, 2 usage or input error.
 `;
 
 class UsageError extends Error {}
+
+const COMPOSE_COMMANDS: ReadonlySet<string> = new Set(['up', 'down', 'ps', 'logs', 'run']);
 
 interface Options {
   registry?: string | undefined;
@@ -88,22 +102,11 @@ function readText(path: string): string {
   }
 }
 
-/**
- * The lock file sits next to its file and shares its name: config.yaml locks into config.lock, crew.yaml into crew.lock.
- * The eval lock of its `evals` suites is config.evals.lock.
- */
-function lockPathFor(configPath: string, evals = false): string {
-  const absolute = resolve(configPath);
-  return join(dirname(absolute), `${basename(absolute, extname(absolute))}${evals ? '.evals' : ''}.lock`);
-}
-
 function readLock(configPath: string, evals = false): Lock | undefined {
-  const path = lockPathFor(configPath, evals);
-  if (!existsSync(path)) return undefined;
   try {
-    return parseLock(readFileSync(path, 'utf8'));
+    return readLockFile(configPath, evals);
   } catch (error) {
-    throw new UsageError(`${path}: ${(error as Error).message}`);
+    throw new UsageError((error as Error).message);
   }
 }
 
@@ -142,45 +145,49 @@ async function runLock(files: string[], options: Options): Promise<number> {
   if (files.length !== 1) throw new UsageError('lock takes exactly one config file');
   if (options.check && options.update) throw new UsageError('--check and --update cannot be combined');
   const file = files[0]!;
-  const registry = registryFrom(options);
-  const evals = options.evals ?? false;
-  const previous = readLock(file, evals);
-
   const parsed = parseYaml(readText(file));
-  if (parsed.diagnostics.length > 0) {
-    for (const d of parsed.diagnostics) process.stderr.write(`${formatDiagnostic(file, d)}\n`);
-    return 1;
-  }
-  const baseDir = dirname(resolve(file));
-  const validation = await validateDocument(parsed.value, { baseDir, registry, handlers: handlersFrom(options) });
-  const { lock, diagnostics } = await createLock(parsed.value, { baseDir, registry, previous, update: options.update ?? false, evals });
-  const problems = [...validation.diagnostics, ...diagnostics].map((d) => {
-    const pos = parsed.locate(d.pointer);
-    return pos ? { ...d, line: pos.line, column: pos.column } : d;
-  });
-  if (problems.length > 0) {
-    for (const d of problems) process.stderr.write(`${formatDiagnostic(file, d)}\n`);
-    return 1;
-  }
-
-  const text = serializeLock(lock);
-  const lockPath = lockPathFor(file, evals);
-  if (options.check) {
-    const current = existsSync(lockPath) ? readFileSync(lockPath, 'utf8') : undefined;
-    if (current !== text) {
-      process.stderr.write(`${lockPath} is ${current === undefined ? 'missing' : 'out of date'}; run crewcompose lock ${file}\n`);
-      return 1;
+  // A compose file locks every agent and crew file its services run.
+  const targets = isObject(parsed.value) && parsed.value.spec === 'compose/v1' ? composeServiceFiles(parsed.value, dirname(resolve(file))) : [file];
+  const registry = registryFrom(options);
+  const handlers = handlersFrom(options);
+  let status = 0;
+  for (const target of targets) {
+    readText(target);
+    readLock(target, options.evals);
+    const result = await lockFile(target, { registry, handlers, check: options.check, update: options.update, evals: options.evals });
+    if (result.status === 'invalid') {
+      for (const d of result.diagnostics) process.stderr.write(`${formatDiagnostic(target, d)}\n`);
+      status = 1;
+    } else if (result.status === 'missing' || result.status === 'stale') {
+      process.stderr.write(`${result.path} is ${result.status === 'missing' ? 'missing' : 'out of date'}; run crew-compose lock ${target}\n`);
+      status = 1;
+    } else if (result.status === 'ok') {
+      process.stdout.write(`ok ${result.path}\n`);
+    } else {
+      process.stdout.write(`wrote ${result.path} (${result.references} references)\n`);
     }
-    process.stdout.write(`ok ${lockPath}\n`);
-    return 0;
   }
-  writeFileSync(lockPath, text);
-  process.stdout.write(`wrote ${lockPath} (${Object.keys(lock.references).length} references)\n`);
-  return 0;
+  return status;
 }
 
 /**
- * `crewcompose eval` runs a file's eval suites (EVALS_SPEC.md §8). Running agents needs the harness
+ * `crew-compose up`, `down`, `ps`, `logs` and `run` start and drive agents on their harnesses, so,
+ * like `eval`, they need the adapter core, which the validator only loads when asked.
+ */
+async function runCompose(argv: string[]): Promise<number> {
+  const module = '@crewcompose/adapter/compose';
+  let compose: { composeMain(argv: string[]): Promise<number> };
+  try {
+    compose = (await import(module)) as typeof compose;
+  } catch (error) {
+    process.stderr.write(`crew-compose: ${argv[0]} needs the @crewcompose/adapter package (${(error as Error).message})\n`);
+    return 2;
+  }
+  return compose.composeMain(argv);
+}
+
+/**
+ * `crew-compose eval` runs a file's eval suites (EVALS_SPEC.md §8). Running agents needs the harness
  * adapter core, so the validator only loads it when asked, keeping its own dependencies light.
  */
 async function runEval(argv: string[]): Promise<number> {
@@ -189,7 +196,7 @@ async function runEval(argv: string[]): Promise<number> {
   try {
     evals = (await import(module)) as typeof evals;
   } catch (error) {
-    process.stderr.write(`crewcompose: eval needs the @crewcompose/adapter package (${(error as Error).message})\n`);
+    process.stderr.write(`crew-compose: eval needs the @crewcompose/adapter package (${(error as Error).message})\n`);
     return 2;
   }
   return evals.evalMain(argv);
@@ -226,6 +233,7 @@ async function runSecrets(files: string[], options: Options): Promise<number> {
 
 async function main(argv: string[]): Promise<number> {
   if (argv[0] === 'eval') return runEval(argv.slice(1));
+  if (argv[0] !== undefined && COMPOSE_COMMANDS.has(argv[0])) return runCompose(argv);
   let parsed;
   try {
     parsed = parseArgs({
@@ -260,7 +268,7 @@ async function main(argv: string[]): Promise<number> {
     throw new UsageError(`unknown command "${command}"`);
   } catch (error) {
     if (!(error instanceof UsageError)) throw error;
-    process.stderr.write(`crewcompose: ${error.message}\n`);
+    process.stderr.write(`crew-compose: ${error.message}\n`);
     return 2;
   }
 }

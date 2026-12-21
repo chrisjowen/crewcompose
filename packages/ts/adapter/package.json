@@ -23,6 +23,11 @@
       "crewcompose-source": "./src/evals/index.ts",
       "types": "./dist/evals/index.d.ts",
       "default": "./dist/evals/index.js"
+    },
+    "./compose": {
+      "crewcompose-source": "./src/compose/index.ts",
+      "types": "./dist/compose/index.d.ts",
+      "default": "./dist/compose/index.js"
     }
   },
   "files": [
