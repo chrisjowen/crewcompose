@@ -129,8 +129,9 @@ async function logs(file: string, service: string | undefined, follow: boolean):
   const path = service === undefined ? paths.combined : paths.log(service);
   if (!existsSync(path)) throw new ComposeUsageError(service === undefined ? 'no logs yet; run crew-compose up first' : `no logs for "${service}"`);
   let paint: ((line: string) => string) | undefined;
-  if (service === undefined && colour()) {
-    const names = [SUPERVISOR, ...readProject(file).services.map((s) => s.name)];
+  const state = service === undefined && colour() ? readState(paths) : undefined;
+  if (state) {
+    const names = [SUPERVISOR, ...Object.keys(state.services)];
     const prefix = prefixer(names, true);
     paint = (line) => {
       const at = line.indexOf(' | ');
