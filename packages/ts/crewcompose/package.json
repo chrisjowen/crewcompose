@@ -2,13 +2,14 @@
   "name": "crewcompose",
   "version": "0.1.0",
   "private": true,
-  "description": "agent/v1, crew/v1 and crew/v2: a generic, extensible config.yaml spec for defining agents and crews of agents, with a reference validator and lock-file resolver",
+  "description": "crew-compose: run agents and crews together from crew-compose.yaml, and agent/v1, crew/v1 and crew/v2, a generic, extensible config.yaml spec for defining agents and crews of agents, with a reference validator and lock-file resolver",
   "license": "UNLICENSED",
   "type": "module",
   "engines": {
     "node": ">=22.18"
   },
   "bin": {
+    "crew-compose": "dist/cli.js",
     "crewcompose": "dist/cli.js",
     "agentspec": "dist/cli.js"
   },
@@ -33,8 +34,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "node --conditions=crewcompose-source --test \"test/**/*.test.ts\"",
-    "validate:examples": "node src/cli.ts validate ../../../examples/*/config.yaml ../../../examples/*/crew.yaml ../../../examples/*/agents/*.yaml ../../../registry/agent/*/*/*/config.yaml --registry ../../../registry --default-registry crewcompose --handlers ../../../examples/handlers.yaml",
-    "lock:check": "for c in reviewer/config persona/config mcp-heavy/config support-desk/config remote-tool/config tiered-support/config research-crew/crew design-review/crew mixed-crew/crew firstmate/crew; do node src/cli.ts lock ../../../examples/$c.yaml --registry ../../../registry --default-registry crewcompose --handlers ../../../examples/handlers.yaml --check || exit 1; done"
+    "validate:examples": "node src/cli.ts validate ../../../examples/*/config.yaml ../../../examples/*/crew.yaml ../../../examples/*/agents/*.yaml ../../../examples/*/crew-compose.yaml ../../../registry/agent/*/*/*/config.yaml --registry ../../../registry --default-registry crewcompose --handlers ../../../examples/handlers.yaml",
+    "lock:check": "for c in reviewer/config persona/config mcp-heavy/config support-desk/config remote-tool/config tiered-support/config research-crew/crew design-review/crew mixed-crew/crew firstmate/crew compose-agent/crew-compose compose-crew/crew-compose; do node src/cli.ts lock ../../../examples/$c.yaml --registry ../../../registry --default-registry crewcompose --handlers ../../../examples/handlers.yaml --check || exit 1; done"
   },
   "dependencies": {
     "ajv": "^8.20.0",

@@ -1,6 +1,7 @@
 """agent/v1, crew/v1 and evals/v1 reference validator and lock-file resolver (Python port of packages/ts/crewcompose)."""
 
 from .agent_templates import AGENT_TEMPLATE_ROOTS, check_agent_templates, check_param_templates, has_param_template
+from .compose import BUILTIN_HARNESSES, DEFAULT_COMPOSE_PORT, compose_service_files, validate_compose
 from .content import Content, FileContent, TreeContent, integrity_of
 from .crew import CREW_CAPABILITIES, CrewCapability, OutcomeKind, PatternInfo, validate_crew
 from .declarations import ENV_REF, SECRET_REF, Declarations, EnvironmentNeed, SecretNeed, check_declarations
@@ -83,6 +84,7 @@ from .schemas import (
     SchemaIssue,
     agent_schema,
     compile_foreign_schema,
+    compose_validator,
     crew_schema,
     eval_report_schema,
     evals_schema,
@@ -133,11 +135,13 @@ __version__ = "0.1.0"
 
 __all__ = [
     "AGENT_TEMPLATE_ROOTS",
+    "BUILTIN_HARNESSES",
     "CORE_EVENTS",
     "CORE_KEYS",
     "CREW_CAPABILITIES",
     "CREW_EVENTS",
     "CREW_KEYS",
+    "DEFAULT_COMPOSE_PORT",
     "ENV_REF",
     "HOOK_ONLY_EVENTS",
     "LIMIT_CAPS",
@@ -216,6 +220,8 @@ __all__ = [
     "check_sources",
     "compare_versions",
     "compile_foreign_schema",
+    "compose_service_files",
+    "compose_validator",
     "condition_paths",
     "create_lock",
     "crew_reference_sites",
@@ -281,6 +287,7 @@ __all__ = [
     "url_allowed",
     "url_host",
     "validate_agent",
+    "validate_compose",
     "validate_crew",
     "validate_document",
     "validate_eval_report_schema",

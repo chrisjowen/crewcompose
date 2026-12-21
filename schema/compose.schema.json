@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:crewcompose:schema:compose:v1",
+  "title": "crewcompose compose/v1",
+  "description": "A crew-compose.yaml file: the agents and crews `crew-compose up` runs together, each on its harness, with the local API's port. Keys come from the environment (or a vault that sets it), never the file: `env` holds variable names and ${secret:NAME} or ${env:NAME} placeholders only. The reference validator also checks each service's file.",
+  "type": "object",
+  "required": ["spec", "services"],
+  "properties": {
+    "spec": {
+      "description": "Schema id and major version of this document.",
+      "const": "compose/v1"
+    },
+    "name": {
+      "description": "The project's name, shown by `crew-compose ps` and the chat page. Defaults to the directory's name.",
+      "type": "string",
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$"
+    },
+    "port": {
+      "description": "The port of the local chat page and API, always bound to 127.0.0.1. Default 7400.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "harness": {
+      "$ref": "#/$defs/harness",
+      "description": "The harness of every service that does not name its own."
+    },
+    "services": {
+      "description": "The agents and crews to run, by service name.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$" },
+      "additionalProperties": { "$ref": "#/$defs/service" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "file": {
+      "description": "file:<relative path>, resolved from the compose file's directory; must not escape it.",
+      "type": "string",
+      "pattern": "^file:(?![/\\\\~])(?![A-Za-z]:)[^\\s#?]+$"
+    },
+    "harness": {
+      "description": "A built-in harness (echo answers offline, for trying a file; claude-agent-sdk, pi and deepagents run real models with keys from the environment) or file:<module>, whose default export is a harness adapter or a host { adapter, handlers, tools }, or a function returning one.",
+      "anyOf": [{ "enum": ["echo", "claude-agent-sdk", "pi", "deepagents"] }, { "$ref": "#/$defs/file" }]
+    },
+    "envName": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+    },
+    "service": {
+      "type": "object",
+      "properties": {
+        "agent": { "$ref": "#/$defs/file", "description": "An agent/v1 file." },
+        "crew": { "$ref": "#/$defs/file", "description": "A crew/v1 or crew/v2 file." },
+        "harness": { "$ref": "#/$defs/harness" },
+        "params": {
+          "description": "Params for the agent or crew, checked against its own params schema when it starts.",
+          "type": "object"
+        },
+        "env": {
+          "description": "What the service's process may read from the environment: a list of variable names passed through, or a mapping from the name the service sees to ${secret:NAME} or ${env:NAME}, read from the environment `up` runs in. Never a literal value. Without `env`, the service inherits the whole environment.",
+          "oneOf": [
+            { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/envName" } },
+            { "type": "object", "propertyNames": { "$ref": "#/$defs/envName" }, "additionalProperties": { "type": "string" } }
+          ]
+        },
+        "restart": {
+          "description": "What happens when the service's process exits: no (the default) leaves it stopped, on-failure restarts it after a failure, always restarts it after any exit. Restarts back off from 1s to 30s.",
+          "enum": ["no", "on-failure", "always"]
+        }
+      },
+      "oneOf": [{ "required": ["agent"] }, { "required": ["crew"] }],
+      "additionalProperties": false
+    }
+  }
+}

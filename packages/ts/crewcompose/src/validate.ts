@@ -27,6 +27,7 @@ import { ioIssues } from './io.ts';
 import { checkSources } from './sources.ts';
 import { validateCrew, type PatternInfo } from './crew.ts';
 import { validateCrewV2 } from './crew-v2.ts';
+import { validateCompose } from './compose.ts';
 import { badEvalsPointers, besideDiagnostics, validateEvals } from './evals.ts';
 import { parseYaml } from './yaml.ts';
 
@@ -43,6 +44,8 @@ export interface ValidateOptions {
   evalsLock?: Lock | undefined;
   /** Leave the suites `evals` names unread, as a runtime does (EVALS_SPEC.md §1); the references are still checked for syntax. */
   ignoreEvals?: boolean | undefined;
+  /** compose/v1: validate each service's file without its lock file, as `crew-compose up` does before it locks them again. */
+  ignoreServiceLocks?: boolean | undefined;
 }
 
 export type { ExtensionInfo } from './extension-manifest.ts';
@@ -262,11 +265,12 @@ export async function validateAgent(doc: unknown, options: ValidateOptions = {})
   return { ...result(extensions), declarations: checked.declarations };
 }
 
-/** Validate a parsed agent/v1, crew/v1, crew/v2 or evals/v1 document, by its `spec`. */
+/** Validate a parsed agent/v1, crew/v1, crew/v2, evals/v1 or compose/v1 document, by its `spec`. */
 export async function validateDocument(doc: unknown, options: ValidateOptions = {}): Promise<ValidationResult> {
   if (isObject(doc) && doc.spec === 'evals/v1') return { ...validateEvals(doc, { handlers: options.handlers }), extensions: [], handlersChecked: options.handlers !== undefined };
   if (isObject(doc) && doc.spec === 'crew/v1') return validateCrew(doc, options);
   if (isObject(doc) && doc.spec === 'crew/v2') return validateCrewV2(doc, options);
+  if (isObject(doc) && doc.spec === 'compose/v1') return validateCompose(doc, options);
   return validateAgent(doc, options);
 }
 

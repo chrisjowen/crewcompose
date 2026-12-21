@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../../../schema/agent.schema.json
+spec: agent/v1
+name: lead
+prompt: You combine the reviews of one change into one short verdict.

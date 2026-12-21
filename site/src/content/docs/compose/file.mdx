@@ -1,0 +1,103 @@
+---
+title: The crew-compose.yaml file
+sidebar:
+  label: The file
+description: compose/v1, the crew-compose.yaml file - services that each run an agent or a crew on a harness, with params, the environment it may read, and a restart policy, plus the local API's port.
+---
+
+A compose file is small: what to run, on what, with what. The schema is [`schema/compose.schema.json`](https://github.com/chrisjowen/crewcompose/blob/main/schema/compose.schema.json).
+
+```yaml title="crew-compose.yaml" base=examples/compose-crew
+# yaml-language-server: $schema=../../schema/compose.schema.json
+spec: compose/v1
+name: shipyard
+port: 7401
+harness: echo                           # the default for services that name none
+
+services:
+  triage:
+    agent: file:./agents/triage.yaml
+    env:
+      GITHUB_TOKEN: ${secret:RELEASE_BOT_TOKEN}
+    restart: always
+
+  review:
+    crew: file:./review/crew.yaml       # crew/v1
+
+  release:
+    crew: file:./release/crew.yaml      # crew/v2: its triggers run while it is up
+    params: { channel: stable }
+    restart: on-failure
+```
+
+## Top level
+
+| Key | Meaning |
+| --- | --- |
+| `spec` | `compose/v1`. Required. |
+| `name` | The project's name, shown by `ps` and the chat page. Default: the directory's name. |
+| `port` | The port of the chat page and API, always on `127.0.0.1`. Default `7400`. `up --port` overrides it. |
+| `harness` | The harness of every service that does not name its own. |
+| `services` | The services, by name (lower case, digits and `-`). Required, at least one. |
+
+## Services
+
+| Key | Meaning |
+| --- | --- |
+| `agent` | `file:` an `agent/v1` file. |
+| `crew` | `file:` a `crew/v1` or `crew/v2` file. A service has exactly one of `agent` and `crew`. |
+| `harness` | What it runs on; required unless the top level sets one. See below. |
+| `params` | Params for the agent or the `crew/v2` crew, checked against its own `params` schema when it starts. A `crew/v1` crew takes none. |
+| `env` | The environment variables the service's process may read: a list of names, or a mapping from the name the service sees to `${secret:NAME}` or `${env:NAME}`. Never a value. Without `env`, the service sees the whole environment. |
+| `restart` | When its process exits: `no` (the default) leaves it stopped, `on-failure` restarts it after a failure, `always` after any exit. Restarts back off from 1s, doubling to 30s. |
+
+`file:` references resolve from the compose file's directory and must stay inside it, as in agent and crew files.
+
+## Harnesses
+
+| `harness` | Runs on |
+| --- | --- |
+| `echo` | No model: every turn answers with the agent's name and the message. For trying a file, and the chat page, offline. |
+| `claude-agent-sdk` | [The Claude Agent SDK](/harnesses/claude-agent-sdk/) (`@crewcompose/adapter-claude-agent-sdk`). |
+| `pi` | [Pi](/harnesses/pi/) (`@crewcompose/adapter-pi`). |
+| `deepagents` | [LangChain Deep Agents](/harnesses/deep-agents/) (`@crewcompose/adapter-deepagents`). |
+| `file:<module>` | A JavaScript or TypeScript module of your own. |
+
+A built-in harness is the adapter with its defaults, working in the compose file's directory and choosing a model from the agent's `model.prefer`. When a service needs more (tool implementations, hook and guard handlers, a particular model), name a module: its default export (or `host` export) is a harness adapter, a host `{ adapter, handlers, tools }`, or a function returning either, called with `{ service, dir }`.
+
+```ts title="harness.ts"
+import { HandlerRegistry } from '@crewcompose/adapter';
+import { DeepAgentsAdapter } from '@crewcompose/adapter-deepagents';
+
+export default () => ({
+  adapter: new DeepAgentsAdapter(),
+  handlers: new HandlerRegistry().guard('ask-on', () => ({ verdict: 'deny', reason: 'nobody to ask' })),
+  tools: { lookup_order: (args) => ({ order_id: args.order_id, status: 'shipped' }) },
+});
+```
+
+A guard that asks a person is refused: a compose service has nobody at its terminal to answer. A `crew/v2` crew with gates a person decides (`by: human`) needs a host that provides its own human channel, which compose does not have yet.
+
+## Validation
+
+`crew-compose validate crew-compose.yaml` checks the file and every service's file, and `up` runs the same checks before it starts anything. Besides the schema:
+
+| Code | When |
+| --- | --- |
+| `schema` | A service has no harness, from itself or the top level. |
+| `literal-secret` | An `env` value is not a `${secret:NAME}` or `${env:NAME}` placeholder. |
+| `file-not-found`, `file-escape` | A service's file or harness module is missing, or outside the project. |
+| `reference-kind` | `agent:` names a file that is not `agent/v1`, or `crew:` one that is not `crew/v1` or `crew/v2`. |
+| any other | A service's own file is invalid. The diagnostic points at the service, and its message gives the file, line and the code's own pointer. |
+
+```yaml title="crew-compose.yaml" expect=literal-secret base=examples/compose-agent
+spec: compose/v1
+harness: echo
+services:
+  helper:
+    agent: file:./agents/helper.yaml
+    env:
+      ANTHROPIC_API_KEY: sk-ant-not-in-the-file
+```
+
+`crew-compose lock crew-compose.yaml` locks every agent and crew file the services run, next to each (`config.lock`, `crew.lock`); `--check` fails when one is missing or stale, for CI. The compose file itself has no lock.

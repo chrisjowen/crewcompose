@@ -1,11 +1,11 @@
 ---
 title: The validator and CLI
-description: Validate agent files, resolve their references into a lock file and run their evals with the Crew Compose CLI, in TypeScript or Python, from a terminal, CI or your own code.
+description: Validate agent files, resolve their references into a lock file, run their evals and run them together with the crew-compose CLI, in TypeScript or Python, from a terminal, CI or your own code.
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-The `crewcompose` package is the reference validator and lock-file resolver. It ships as a TypeScript library with the `crewcompose` CLI, and as a Python port (`crewcompose-py`) with the same checks, diagnostics, flags, exit codes and byte-identical lock files.
+The `crewcompose` package is the reference validator and lock-file resolver. It ships as a TypeScript library with the `crew-compose` CLI, and as a Python port (`crewcompose-py`) with the same checks, diagnostics, flags, exit codes and byte-identical lock files.
 
 ## Install
 
@@ -17,7 +17,7 @@ The packages are not published yet. From a checkout of the repository:
 ```sh
 npm install                       # Node.js 22.18 or later
 npx moon run crewcompose:build
-npx crewcompose --help
+npx crew-compose --help
 ```
 
   </TabItem>
@@ -31,18 +31,19 @@ uv run crewcompose-py --help
   </TabItem>
 </Tabs>
 
-Crew Compose was called agentspec until December 2026; for one release the CLI still answers to `agentspec` and `agentspec-py` as well.
+Crew Compose was called agentspec until December 2026. The CLI is `crew-compose`; it still answers to `crewcompose` and, for one release, `agentspec` (and in Python to `crew-compose-py`, `crewcompose-py` and `agentspec-py`).
 
 ## Commands
 
 ```text
-crewcompose validate <config.yaml | crew.yaml | evals.yaml>... [options]
-crewcompose lock <config.yaml | crew.yaml> [options] [--check | --update] [--evals]
-crewcompose eval <config.yaml | crew.yaml> [eval options]
-crewcompose secrets <config.yaml | crew.yaml> [options]
+crew-compose validate <config.yaml | crew.yaml | evals.yaml | crew-compose.yaml>... [options]
+crew-compose lock <config.yaml | crew.yaml | crew-compose.yaml> [options] [--check | --update] [--evals]
+crew-compose eval <config.yaml | crew.yaml> [eval options]
+crew-compose secrets <config.yaml | crew.yaml> [options]
+crew-compose up | down | ps | logs | run          run the agents and crews crew-compose.yaml lists
 ```
 
-`validate` checks one or more agent, crew or [eval suite](/evals/overview/) files. `lock` resolves one file's references and writes its lock file next to it (`config.yaml` locks into `config.lock`, `crew.yaml` into `crew.lock`); with `--evals` it locks the file's eval suites into `config.evals.lock` instead. `eval` runs the eval suites a file names; it needs the adapter core, `@crewcompose/adapter`, and has [options of its own](/evals/overview/#running-evals). `secrets` prints the secrets and environment values one agent or crew needs; see [below](#crewcompose-secrets).
+`up`, `down`, `ps`, `logs` and `run` run agents and crews together from a `crew-compose.yaml`; [Run with crew-compose](/compose/overview/) covers them. `validate` checks one or more agent, crew, [eval suite](/evals/overview/) or [compose](/compose/file/) files; for a compose file it checks every service's file too, and `lock` locks every one of them. `lock` resolves one file's references and writes its lock file next to it (`config.yaml` locks into `config.lock`, `crew.yaml` into `crew.lock`); with `--evals` it locks the file's eval suites into `config.evals.lock` instead. `eval` runs the eval suites a file names; it needs the adapter core, `@crewcompose/adapter`, and has [options of its own](/evals/overview/#running-evals). `secrets` prints the secrets and environment values one agent or crew needs; see [below](#crewcompose-secrets).
 
 | Option | Meaning |
 | --- | --- |

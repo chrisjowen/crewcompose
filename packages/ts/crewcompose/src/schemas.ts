@@ -17,6 +17,8 @@ export const crewSchema = loadSchema('crew.schema.json');
 export const patternSchema = loadSchema('pattern.schema.json');
 /** The crew/v2 JSON Schema (schema/crew-v2.schema.json). */
 export const crewV2Schema = loadSchema('crew-v2.schema.json');
+/** The compose/v1 JSON Schema (schema/compose.schema.json), for crew-compose.yaml. */
+export const composeSchema = loadSchema('compose.schema.json');
 /** The knowledge/v1 manifest JSON Schema (schema/knowledge.schema.json). */
 export const knowledgeSchema = loadSchema('knowledge.schema.json');
 /** The evals/v1 JSON Schema (schema/evals.schema.json). */
@@ -38,6 +40,7 @@ export const validateHandlersSchema: ValidateFunction = ajv.compile(handlersSche
 export const validateCrewSchema: ValidateFunction = ajv.compile(crewSchema);
 export const validatePatternSchema: ValidateFunction = ajv.compile(patternSchema);
 export const validateCrewV2Schema: ValidateFunction = ajv.compile(crewV2Schema);
+export const validateComposeSchema: ValidateFunction = ajv.compile(composeSchema);
 export const validateKnowledgeSchema: ValidateFunction = ajv.compile(knowledgeSchema);
 export const validateEvalsSchema: ValidateFunction = ajv.compile(evalsSchema);
 export const validateEvalReportSchema: ValidateFunction = ajv.compile(evalReportSchema);

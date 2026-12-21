@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../../../schema/agent.schema.json
+spec: agent/v1
+name: correctness
+prompt: You check a change for bugs and missing cases.

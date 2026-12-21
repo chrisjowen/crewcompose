@@ -335,7 +335,7 @@ def validate_document(
     lock: Lock | None = None,
     evals_lock: Lock | None = None,
 ) -> ValidationResult:
-    """Validate a parsed agent/v1, crew/v1 or evals/v1 document, by its `spec`.
+    """Validate a parsed agent/v1, crew/v1, evals/v1 or compose/v1 document, by its `spec`.
 
     crew/v2 (WORKFLOW_SPEC.md) is validated by the TypeScript reference validator only, for now;
     this port refuses it plainly rather than reading it as an agent.
@@ -355,6 +355,10 @@ def validate_document(
         from .crew import validate_crew  # crew imports this module
 
         return validate_crew(doc, base_dir, registry, handlers, lock, evals_lock)
+    if is_object(doc) and doc.get("spec") == "compose/v1":
+        from .compose import validate_compose  # compose imports this module
+
+        return validate_compose(doc, base_dir, registry, handlers)
     return validate_agent(doc, base_dir, registry, handlers, lock, evals_lock)
 
 

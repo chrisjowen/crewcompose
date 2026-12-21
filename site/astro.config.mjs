@@ -39,6 +39,10 @@ export default defineConfig({
           items: ['start/introduction', 'start/first-agent', 'start/cli'],
         },
         {
+          label: 'Compose',
+          items: ['compose/overview', 'compose/file'],
+        },
+        {
           label: 'The spec',
           items: [
             'spec/overview',

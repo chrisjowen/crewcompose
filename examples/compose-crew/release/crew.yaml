@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../../schema/crew-v2.schema.json
+# An always-on release crew: on start and every minute it reads the releases waiting in
+# release.json and ships each one it has not shipped yet; a message starts one by name.
+spec: crew/v2
+name: release
+pattern: supervisor@1
+params:
+  channel: { type: string, enum: [stable, beta], default: beta }
+members:
+  writer: { agent: file:./writer.yaml }
+  checker: { agent: file:./checker.yaml }
+triggers:
+  - { id: tick, on: schedule, every: 1m, description: Look for waiting releases every minute. }
+  - id: ask
+    on: message
+    description: Someone asks for a release by name.
+    start: workflow:ship
+    input: { name: "{{trigger.text}}" }
+commands:
+  waiting:
+    description: The releases waiting to ship.
+    run: cat
+    args: [release.json]
+    output: json
+supervisor:
+  intake: { do: command:waiting, items: releases }
+  dispatch: { start: workflow:ship, key: "{{item.name}}", input: { name: "{{item.name}}" } }
+workflows:
+  ship:
+    key: "{{input.name}}"
+    stages:
+      - { id: notes, do: agent:writer, prompt: "Write the {{params.channel}} release notes for {{input.name}}.", as: notes }
+      - { id: check, do: agent:checker, prompt: "Check these release notes: {{notes.text}}", as: check }
+    output: { notes: "{{notes.text}}", check: "{{check.text}}" }

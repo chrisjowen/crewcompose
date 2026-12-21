@@ -43,6 +43,8 @@ handlers_schema: dict[str, Any] = _load_schema("handlers.schema.json")
 crew_schema: dict[str, Any] = _load_schema("crew.schema.json")
 #: The pattern/v1 manifest JSON Schema (schema/pattern.schema.json).
 pattern_schema: dict[str, Any] = _load_schema("pattern.schema.json")
+#: The compose/v1 JSON Schema (schema/compose.schema.json), for crew-compose.yaml.
+compose_schema: dict[str, Any] = _load_schema("compose.schema.json")
 #: The knowledge/v1 manifest JSON Schema (schema/knowledge.schema.json).
 knowledge_schema: dict[str, Any] = _load_schema("knowledge.schema.json")
 #: The evals/v1 JSON Schema (schema/evals.schema.json).
@@ -286,6 +288,7 @@ handlers_validator = compile_schema(handlers_schema)
 crew_validator = compile_schema(crew_schema)
 pattern_validator = compile_schema(pattern_schema)
 knowledge_validator = compile_schema(knowledge_schema)
+compose_validator = compile_schema(compose_schema)
 evals_validator = compile_schema(evals_schema)
 eval_report_validator = compile_schema(eval_report_schema)
 ui_library_validator = compile_schema(ui_library_schema)

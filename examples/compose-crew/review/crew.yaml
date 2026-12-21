@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=../../../schema/crew.schema.json
+# Two reviewers look at a change at once, and a lead gives one verdict.
+spec: crew/v1
+name: review
+description: Reviews a change for correctness and for clarity, then gives one verdict.
+pattern: parallel@1
+members:
+  correctness: { agent: file:./correctness.yaml }
+  clarity: { agent: file:./clarity.yaml }
+  lead: { agent: file:./lead.yaml }
+parallel:
+  branches:
+    - { key: correctness, run: correctness }
+    - { key: clarity, run: clarity }
+  gather: { member: lead }
+limits: { max_messages: 6, timeout: 5m }

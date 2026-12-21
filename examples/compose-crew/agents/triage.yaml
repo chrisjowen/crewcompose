@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=../../../schema/agent.schema.json
+spec: agent/v1
+name: triage
+description: Sorts an incoming report into bug, question or feature request.
+prompt: Read the report and answer with one word, bug, question or feature, then one sentence on why.

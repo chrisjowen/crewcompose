@@ -1,0 +1,108 @@
+---
+title: Run with crew-compose
+sidebar:
+  label: Overview
+description: crew-compose up reads crew-compose.yaml, validates and locks every agent and crew it lists, starts each on its harness, runs crew/v2 triggers, serves a local chat page and API, and shows the combined logs. Like docker compose, for agents.
+---
+
+`crew-compose` runs agents and crews the way `docker compose` runs containers. A `crew-compose.yaml` in a folder lists the agents and crews to run, each with its harness; `crew-compose up` validates and locks every file, starts each one on its harness in a process of its own, runs `crew/v2` triggers (schedules, messages and webhooks), serves a small chat page and API on `127.0.0.1`, and shows the services' logs together, colour-coded by service.
+
+```yaml title="crew-compose.yaml" base=examples/compose-agent
+# yaml-language-server: $schema=../../schema/compose.schema.json
+spec: compose/v1
+name: helpdesk
+port: 7400
+
+services:
+  helper:
+    agent: file:./agents/helper.yaml
+    harness: echo                     # offline; claude-agent-sdk, pi or deepagents run a real model
+    params: { tone: friendly }
+    env: [ANTHROPIC_API_KEY]          # what the helper's process may read; never a value
+    restart: on-failure
+```
+
+[The file](/compose/file/) has every key. The two examples in the repository are [`examples/compose-agent`](https://github.com/chrisjowen/crewcompose/tree/main/examples/compose-agent), one agent, and [`examples/compose-crew`](https://github.com/chrisjowen/crewcompose/tree/main/examples/compose-crew), an agent, a `crew/v1` crew and an always-on `crew/v2` crew.
+
+## Commands
+
+```text
+crew-compose up [-d] [service...]           validate and lock every file, start the services, serve the
+                                            chat page and API, and show their logs
+crew-compose down                           stop everything up started
+crew-compose ps [--json]                    what is running, and what it has spent
+crew-compose logs [service] [--no-follow]   follow the combined logs, or one service's
+crew-compose run <service> "message"        send one message and print the answer
+```
+
+Each command reads `crew-compose.yaml` in the current directory; `-f <file>` names another. `--registry`, `--default-registry`, `--registries` and `--handlers` work as they do for [`validate`](/start/cli/). `validate`, `lock`, `eval` and `secrets` are unchanged, and `validate` and `lock` accept a compose file too: `crew-compose lock crew-compose.yaml` locks every agent and crew file its services run.
+
+The CLI was `crewcompose`; it still answers to `crewcompose` and, for one release, `agentspec`.
+
+### `up`
+
+```sh
+cd examples/compose-crew
+crew-compose up --registry ../../registry --default-registry crewcompose
+```
+
+```text
+locked review/crew.lock (4 references)
+compose | shipyard is up: chat and API on http://127.0.0.1:7401/
+triage  | started agent/v1 agents/triage.yaml on echo
+review  | started crew/v1 review/crew.yaml on echo
+release | started crew/v2 release/crew.yaml on echo
+release | trigger trigger=tick verdict=allow
+release | workflow_start ship v1.4.0
+release | stage_start ship v1.4.0 stage=notes
+```
+
+Before anything starts, `up` validates the compose file and every service's file, then locks each service's file, writing its lock file when it changed and keeping the registry versions already locked (as `crew-compose lock` does). Any problem stops it, with the same `file:line: error [code]` lines `validate` prints. Then every service starts in its own process, `crew/v2` crews arm their schedules and resume the workflows they left unfinished, and `Ctrl-C` stops them all.
+
+`up -d` runs the same in the background and returns once the services have started. `up helper` starts only the services it names.
+
+### Chat and API
+
+The chat page on `http://127.0.0.1:<port>/` lists the services with their state and spend; pick one and talk to it. Each browser tab is its own conversation, and an agent keeps one session per conversation. The page uses a small JSON API, which scripts can use too:
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/services` | The project, and every service's kind, harness, status, process, restarts and spend. |
+| `POST /api/services/<name>/messages` `{ "text": "...", "session": "..." }` | One message; the answer is `{ status, text, costUsd }`. |
+| `POST /api/services/<name>/webhook` (any JSON, or text) | A webhook: delivered to the service as a message from `webhook`, the body as its `data`. |
+
+The API listens on `127.0.0.1` only, and answers only requests addressed to `127.0.0.1`, `localhost` or `[::1]`, so a web page cannot reach it through DNS rebinding.
+
+An agent answers each message in its session; a `crew/v1` crew runs once per message and answers with its result; a `crew/v2` crew receives the message on its `message` triggers (`from` is `chat`, `run` or `webhook`, which a trigger's `from:` globs can match) and answers `delivered`, while the workflows it starts run on and log their progress. `crew/v2` has no webhook trigger of its own yet, so a webhook reaches a crew through its message triggers.
+
+### `ps`, `logs`, `run` and `down`
+
+```text
+$ crew-compose ps
+shipyard  http://127.0.0.1:7401/  pid 38631  since 2026-12-21T12:56:11.373Z
+NAME     KIND   HARNESS  STATUS   PID    RESTARTS  SPEND
+triage   agent  echo     running  38759  0         $0.0000
+review   crew   echo     running  38760  0         $0.0000
+release  crew   echo     running  38761  0         $0.0000
+total spend $0.0000
+```
+
+Spend is what each service's model turns cost since it started, as its harness reports it (`crew/v2` crews report today's). `logs` follows the combined log until the services stop; `logs <service>` follows one; `--no-follow` prints what is there and stops. `run <service> "message"` sends one message and prints the answer: through the running services when they are up, otherwise by starting that one service on its own for the one message (a `crew/v2` crew then runs the workflows the message started to the end). `down` stops everything `up` started.
+
+## Keys
+
+Keys come from the environment, never the file. `env` lists what a service's process may read, by name, or maps a name to `${secret:NAME}` or `${env:NAME}` read from the environment `up` runs in; a literal value fails validation. A vault that puts keys in the environment works as it is:
+
+```sh
+wh-vault run --only ANTHROPIC_API_KEY -- crew-compose up
+```
+
+A service with `env` sees only those variables, besides `PATH`, `HOME` and the like; a service without it sees the whole environment. Values read through `${secret:...}` are masked as `***` in every log line. The built-in harnesses read their keys the way their own SDKs do: `ANTHROPIC_API_KEY` (or a Claude Code login) for `claude-agent-sdk`, Pi's own configuration for `pi`, and the model provider's variable, such as `ANTHROPIC_API_KEY`, for `deepagents`.
+
+## State
+
+`up` keeps its state in `.crew-compose/` next to the compose file: `state.json` (the supervisor, its port and each service's process, status, restarts and spend), `logs/` (one log per service, `all.log` combined, and `supervisor.log` for `up -d`) and `workflows/` (each `crew/v2` crew's workflow instances, so they resume after a restart). Add it to `.gitignore`.
+
+## Python
+
+The Python port validates compose files and locks their services' files (`crewcompose-py validate crew-compose.yaml`, `crewcompose-py lock crew-compose.yaml`, also as `crew-compose-py`), with the same diagnostics. Running services (`up`, `down`, `ps`, `logs` and `run`) is in the TypeScript CLI only; `crewcompose-py up` says so. As everywhere in the Python port, a service whose file is `crew/v2` is reported as needing the TypeScript validator.
