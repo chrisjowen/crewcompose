@@ -44,7 +44,7 @@ site/deploy/scripts/deploy.sh [all|site|playground]   # build, import the images
 site/deploy/scripts/dns.sh                             # once: the Route 53 A records for both hosts
 ```
 
-The script reaches the node only through its deploy gate, [`deploy/node/crewcompose-deploy`](deploy/node/crewcompose-deploy) (`/usr/local/bin/crewcompose-deploy` on the node), which imports an image and applies a manifest in this namespace, nothing else. The workflow's key, `NODE_SSH_KEY` in the `production` environment, is pinned to the gate in root's `authorized_keys`; its public half is [`deploy/node/deploy-key.pub`](deploy/node/deploy-key.pub), and the repository variable `DEPLOY_HOST_KNOWN_HOSTS` pins the node's host key. After changing the gate or the key, from a machine with root SSH to the node:
+The script reaches the node only through its deploy gate, [`deploy/node/crewcompose-deploy`](deploy/node/crewcompose-deploy) (`/usr/local/bin/crewcompose-deploy` on the node), which imports an image, pins it against kubelet's image GC and applies a manifest in this namespace, nothing else. The workflow's key, `NODE_SSH_KEY` in the `production` environment, is pinned to the gate in root's `authorized_keys`; its public half is [`deploy/node/deploy-key.pub`](deploy/node/deploy-key.pub), and the repository variable `DEPLOY_HOST_KNOWN_HOSTS` pins the node's host key. After changing the gate or the key, from a machine with root SSH to the node:
 
 ```sh
 site/deploy/scripts/install-deploy-gate.sh
